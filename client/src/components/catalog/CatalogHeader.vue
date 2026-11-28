@@ -16,11 +16,12 @@
         <span class="catalog-header__free">
           <span class="catalog-header__live-dot" aria-hidden="true" />
           <span class="catalog-header__free-text">
-            Свободно: <strong>{{ availableCount }}</strong> из {{ totalCount }}
+            <template v-if="stats.ready">Свободно: <strong>{{ availableCount }}</strong> из {{ totalCount }}</template>
+            <template v-else>Получаем актуальную доступность…</template>
           </span>
         </span>
 
-        <AppBadge :variant="loadVariant" :dot="false">
+        <AppBadge v-if="stats.ready" :variant="loadVariant" :dot="false">
           Загрузка: {{ occupancy }}% сейчас
         </AppBadge>
       </div>
@@ -29,21 +30,21 @@
         class="catalog-header__progress"
         :style="{ '--progress-color': progressColor }"
         role="progressbar"
-        :aria-label="`Загрузка ресурсов: ${occupancy}%`"
+        :aria-label="stats.ready ? `Загрузка ресурсов: ${occupancy}%` : 'Загрузка доступности ресурсов'"
         aria-valuemin="0"
         aria-valuemax="100"
-        :aria-valuenow="occupancy"
+        :aria-valuenow="stats.ready ? occupancy : undefined"
       >
-        <div class="catalog-header__progress-fill" :style="{ width: `${occupancy}%` }" />
+        <div class="catalog-header__progress-fill" :class="{ 'catalog-header__progress-fill--loading': !stats.ready }" :style="{ width: `${occupancy}%` }" />
       </div>
 
       <div class="catalog-header__stats-footer">
-        <span v-if="stats.peakHour" class="catalog-header__peak">
+        <span class="catalog-header__peak">
           <IconClock size="xs" aria-hidden="true" />
-          Пик нагрузки: {{ stats.peakHour }}
+          Пик нагрузки: {{ stats.peakHour || '—' }}
         </span>
-        <span v-if="stats.lastUpdated" class="catalog-header__sync">
-          Обновлено в {{ stats.lastUpdated }}
+        <span class="catalog-header__sync">
+          {{ stats.lastUpdated ? `Обновлено в ${stats.lastUpdated}` : 'Ожидаем данные' }}
         </span>
       </div>
     </aside>
@@ -252,6 +253,12 @@ function pluralize(count, unit) {
     background-color 0.3s ease;
 }
 
+.catalog-header__progress-fill--loading {
+  width: 35% !important;
+  opacity: 0.45;
+  animation: catalog-header-progress 1.2s ease-in-out infinite alternate;
+}
+
 .catalog-header__stats-footer {
   display: flex;
   align-items: center;
@@ -281,8 +288,17 @@ function pluralize(count, unit) {
   }
 }
 
+@keyframes catalog-header-progress {
+  from { transform: translateX(-20%); }
+  to { transform: translateX(180%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .catalog-header__live-dot {
+    animation: none;
+  }
+
+  .catalog-header__progress-fill--loading {
     animation: none;
   }
 }

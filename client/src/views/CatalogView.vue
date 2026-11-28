@@ -120,6 +120,7 @@ const { pageSize } = storeToRefs(catalog);
 const filtersOpen = ref(false);
 const datePickerOpen = ref(false);
 const filtersPanelRef = ref(null);
+let currentTimeTimer;
 
 const filterCategories = computed(() =>
   catalog.categoriesWithCounts.filter((category) => category.id !== 'all'),
@@ -244,11 +245,13 @@ function onDocumentKeydown(event) {
 
 onMounted(() => {
   catalog.load();
+  currentTimeTimer = window.setInterval(catalog.refreshCurrentTime, 60_000);
   document.addEventListener('pointerdown', onDocumentPointerDown, true);
   document.addEventListener('keydown', onDocumentKeydown);
 });
 
 onBeforeUnmount(() => {
+  window.clearInterval(currentTimeTimer);
   document.removeEventListener('pointerdown', onDocumentPointerDown, true);
   document.removeEventListener('keydown', onDocumentKeydown);
 });

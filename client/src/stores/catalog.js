@@ -6,15 +6,6 @@ import { isNonCountableResource } from '../utils/resourceCategory';
 const BOOKMARKS_KEY = 'spacehub:catalog-bookmarks';
 const DEFAULT_PAGE_SIZE = 6;
 
-// 1С не отдаёт агрегаты по ресурсам, поэтому метрики в шапке каталога остаются моковыми.
-const MOCK_STATS = {
-  availableCount: 14,
-  totalCount: 18,
-  occupancyPercent: 11,
-  peakHour: '14:00 – 16:30',
-  lastUpdated: '14:10',
-};
-
 const DEFAULT_FILTERS = Object.freeze({
   search: '',
   dateRangeText: 'Выберите дату и время',
@@ -51,6 +42,7 @@ const SORTERS = {
 export const useCatalogStore = defineStore('catalog', () => {
   const resources = ref([]);
   const slotsByResource = ref({});
+  const currentDaySlotsByResource = ref({});
   const bookmarks = ref(readBookmarks());
   const filters = ref(createDefaultFilters());
   const page = ref(1);
@@ -59,6 +51,9 @@ export const useCatalogStore = defineStore('catalog', () => {
   const loading = ref(false);
   const slotsLoading = ref(false);
   const error = ref('');
+  const statsReady = ref(false);
+  const statsUpdatedAt = ref('');
+  const currentTime = ref(Date.now());
 
   let slotsRequestToken = 0;
   let slotsAbortController = null;
@@ -123,7 +118,21 @@ export const useCatalogStore = defineStore('catalog', () => {
     return visible.value.slice(start, start + pageSize.value);
   });
 
-  const stats = computed(() => MOCK_STATS);
+  const stats = computed(() => {
+    const totalCount = cards.value.length;
+    const availableCount = cards.value.filter((card) => isAvailableNow({
+      ...card,
+      bookings: currentDaySlotsByResource.value[card.id] ?? [],
+    }, currentTime.value)).length;
+    return {
+      availableCount,
+      totalCount,
+      occupancyPercent: totalCount ? Math.round(((totalCount - availableCount) / totalCount) * 100) : 0,
+      peakHour: '',
+      lastUpdated: statsUpdatedAt.value,
+      ready: statsReady.value,
+    };
+  });
   const viewMode = computed(() => filters.value.viewMode ?? 'grid');
   const isEmpty = computed(() => !loading.value && !error.value && cards.value.length === 0);
   const isFilteredEmpty = computed(
@@ -136,10 +145,14 @@ export const useCatalogStore = defineStore('catalog', () => {
   async function load() {
     loading.value = true;
     error.value = '';
+    statsReady.value = false;
 
     try {
       const payload = await apiGet('/resources');
       resources.value = Array.isArray(payload) ? payload : [];
+      await loadAllSlots();
+      statsUpdatedAt.value = formatTime(new Date());
+      statsReady.value = true;
     } catch (err) {
       resources.value = [];
       error.value = err?.message ?? 'Не удалось загрузить каталог ресурсов';
@@ -193,6 +206,7 @@ export const useCatalogStore = defineStore('catalog', () => {
         next[id] = Array.isArray(slots) ? slots : [];
       }
       slotsByResource.value = next;
+      if (!filters.value.date) currentDaySlotsByResource.value = next;
     } catch (err) {
       if (err?.name !== 'AbortError') throw err;
     } finally {
@@ -206,8 +220,11 @@ export const useCatalogStore = defineStore('catalog', () => {
   }
 
   async function refreshSlots() {
-    if (filters.value.onlyAvailable || filters.value.date) await loadAllSlots();
-    else await loadSlots();
+    await loadAllSlots();
+  }
+
+  function refreshCurrentTime() {
+    currentTime.value = Date.now();
   }
 
   async function loadSlotsForFilterDate() {
@@ -275,7 +292,9 @@ export const useCatalogStore = defineStore('catalog', () => {
 
   watch(
     () => paged.value.map((card) => card.id).join(','),
-    () => loadSlots(),
+    () => {
+      if (!loading.value) loadSlots();
+    },
   );
 
   watch(
@@ -347,6 +366,7 @@ export const useCatalogStore = defineStore('catalog', () => {
     removeFilter,
     setPage,
     setPageSize,
+    refreshCurrentTime,
   };
 });
 
@@ -503,6 +523,24 @@ function hasFreeTime(card) {
 function toMinutes(value) {
   const [hours, minutes] = String(value ?? '').split(':').map(Number);
   return Number.isFinite(hours) && Number.isFinite(minutes) ? hours * 60 + minutes : NaN;
+}
+
+function isAvailableNow(card, timestamp) {
+  const start = toMinutes(card.timelineStart);
+  const end = toMinutes(card.timelineEnd);
+  const date = new Date(timestamp);
+  const now = date.getHours() * 60 + date.getMinutes();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end || now < start || now >= end) return false;
+  return !(card.bookings ?? []).some((booking) => {
+    if (booking.status === 'free') return false;
+    const bookingStart = toMinutes(booking.start);
+    const bookingEnd = toMinutes(booking.end);
+    return Number.isFinite(bookingStart) && Number.isFinite(bookingEnd) && bookingStart <= now && bookingEnd > now;
+  });
+}
+
+function formatTime(date) {
+  return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 }
 
 function readBookmarks() {
