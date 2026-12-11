@@ -53,7 +53,7 @@
 
         <div class="app-header__divider" />
 
-        <button type="button" class="app-header__item" role="menuitem" @click="emit('logout')">
+        <button type="button" class="app-header__item" role="menuitem" @click="onLogout">
           <IconLogOut :size="16" />
           <span>Выйти из аккаунта</span>
         </button>
@@ -116,6 +116,10 @@ const notificationsLabel = computed(() =>
 function onSearch(value) {
   query.value = value;
   emit('search', value);
+}
+
+function onLogout() {
+  emit('logout');
 }
 
 function focusSearch() {

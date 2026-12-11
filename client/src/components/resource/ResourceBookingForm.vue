@@ -15,7 +15,7 @@
     <div v-if="!slot" class="booking-form__empty">
       Выберите свободный слот в расписании.
     </div>
-    <form v-else @submit.prevent="emit('submit', form)">
+    <form v-else @submit.prevent="submit">
       <label class="booking-form__field"
         ><span class="booking-form__label">Тема встречи</span
         ><AppInput
@@ -134,6 +134,13 @@ const services = computed(() => {
 const valid = computed(() =>
   Boolean(props.slot && form.title.trim() && form.attendees && !props.loading),
 );
+
+function submit() {
+  const serviceLabels = services.value
+    .filter((service) => form.services.includes(service.value))
+    .map((service) => service.label);
+  emit("submit", { ...form, serviceLabels });
+}
 </script>
 
 <style scoped>

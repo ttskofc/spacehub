@@ -346,6 +346,22 @@ const hasFreeTime = computed(() => {
   return cursor < day.end;
 });
 
+const nowMinutes = computed(() => {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+});
+
+const isInWorkingHours = computed(() => {
+  const day = dayBounds.value;
+  return Boolean(day && nowMinutes.value >= day.start && nowMinutes.value < day.end);
+});
+
+const isCurrentlyBusy = computed(() =>
+  busyIntervals.value.some(
+    (iv) => nowMinutes.value >= iv.start && nowMinutes.value < iv.end,
+  ),
+);
+
 const statusText = computed(() => {
   const day = dayBounds.value;
   if (!day) return "Нет расписания";
@@ -366,14 +382,16 @@ const statusTone = computed(() =>
   statusText.value.startsWith("Занято") ? "busy" : "free",
 );
 
-const availabilityTone = computed(() =>
-  statusTone.value === "busy" ? "danger" : "success",
-);
+const availabilityTone = computed(() => {
+  if (!isInWorkingHours.value) return "neutral";
+  return isCurrentlyBusy.value ? "danger" : "success";
+});
 
 const isMeetingRoom = computed(() => /переговорн/i.test(String(props.resource.category || "")));
 
 const availabilityText = computed(() => {
-  if (statusTone.value === "busy") return statusText.value;
+  if (!isInWorkingHours.value) return "Недоступно";
+  if (isCurrentlyBusy.value) return "Занято";
   return isMeetingRoom.value ? "Доступно" : "Доступно сейчас";
 });
 

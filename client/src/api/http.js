@@ -36,6 +36,7 @@ async function request(path, { method = 'GET', params, body, signal } = {}) {
     response = await fetch(url, {
       method,
       signal,
+      credentials: 'include',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
@@ -49,6 +50,9 @@ async function request(path, { method = 'GET', params, body, signal } = {}) {
   const payload = await readPayload(response)
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/')) {
+      window.dispatchEvent(new CustomEvent('spacehub:session-expired'))
+    }
     throw new ApiError(errorMessage(payload, response.status), {
       status: response.status,
       detail: typeof payload === 'string' ? payload : JSON.stringify(payload ?? ''),

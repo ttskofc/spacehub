@@ -16,8 +16,8 @@
 defineProps({
   variant: {
     type: String,
-    default: 'success', // 'success' | 'warning' | 'danger'
-    validator: (v) => ['success', 'warning', 'danger'].includes(v),
+    default: 'success', // 'success' | 'warning' | 'danger' | 'neutral'
+    validator: (v) => ['success', 'warning', 'danger', 'neutral'].includes(v),
   },
   dot: {
     type: Boolean,
@@ -70,5 +70,11 @@ defineProps({
   background-color: var(--color-danger-bg);
   color: var(--color-danger-text);
   border: 1px solid var(--color-danger-border);
+}
+
+.badge--neutral {
+  background-color: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
+  border: 1px solid var(--color-neutral-border);
 }
 </style>

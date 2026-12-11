@@ -222,6 +222,10 @@ def _booking_from_onec(raw: dict[str, Any]) -> Booking | None:
 
     title = str(raw.get("title") or raw.get("name") or "").strip()
     description = str(raw.get("description") or raw.get("details") or "").strip()
+    organizer = raw.get("organizer") or raw.get("user") or raw.get("user_name") or ""
+    if isinstance(organizer, dict):
+        organizer = organizer.get("name") or organizer.get("email") or ""
+    organizer = str(organizer).strip()
     if status == "busy" and any(
         keyword in f"{title} {description}".lower() for keyword in SERVICE_KEYWORDS
     ):
@@ -233,6 +237,7 @@ def _booking_from_onec(raw: dict[str, Any]) -> Booking | None:
         status=status,
         title=title or str(raw.get("comment") or "").strip(),
         description=description,
+        organizer=organizer,
     )
 
 

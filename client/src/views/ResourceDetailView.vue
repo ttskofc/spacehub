@@ -116,7 +116,11 @@ async function submitBooking(form) {
       title: form.title,
       attendees: form.attendees,
       services: form.services,
-      comment: form.comment,
+      comment: [
+        form.comment.trim(),
+        `Участники: ${form.attendees}`,
+        form.serviceLabels?.length ? `Дополнительные услуги: ${form.serviceLabels.join(', ')}` : '',
+      ].filter(Boolean).join('\n'),
     });
     shareMessage.value = result?.booking_id ? `Бронирование создано: ${result.booking_id}` : 'Бронирование создано';
     selectedSlot.value = null;

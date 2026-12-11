@@ -222,7 +222,7 @@ function applyDateFilter(value) {
 
 function openDatePicker() {
   filtersOpen.value = false;
-  datePickerOpen.value = true;
+  datePickerOpen.value = !datePickerOpen.value;
 }
 
 function clearDateFilter() {

@@ -30,7 +30,7 @@
         <span class="schedule-slot__time">{{ slot.start }}–{{ slot.end }}</span>
         <span class="schedule-slot__content">
           <strong>{{ slot.status === 'selected' ? 'Выбрано' : slot.title || statusLabel(slot.status) }}</strong>
-          <small v-if="slot.organizer">{{ slot.organizer }}</small>
+          <small v-if="slot.organizer">Организатор: {{ slot.organizer }}</small>
           <small v-if="slot.description">{{ slot.description }}</small>
         </span>
         <IconWrench v-if="slot.status === 'service'" :size="16" />

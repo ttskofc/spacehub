@@ -21,6 +21,7 @@ class Booking(BaseModel):
     status: str = "busy"
     title: str = ""
     description: str = ""
+    organizer: str = ""
 
 
 class GalleryImage(BaseModel):

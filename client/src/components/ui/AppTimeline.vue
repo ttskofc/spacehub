@@ -93,9 +93,13 @@ const props = defineProps({
     type: String,
     default: 'Тех.обслуживание',
   },
+  unavailableLabel: {
+    type: String,
+    default: 'Недоступно',
+  },
 });
 
-const VALID_STATUSES = ['busy', 'pending', 'service', 'free'];
+const VALID_STATUSES = ['busy', 'pending', 'service', 'free', 'neutral'];
 
 const STATUS_PRIORITY = ['service', 'busy', 'pending', 'free'];
 
@@ -118,6 +122,7 @@ function statusLabel(status) {
   if (status === 'free') return props.freeLabel;
   if (status === 'pending') return props.pendingLabel;
   if (status === 'service') return props.maintenanceLabel;
+  if (status === 'neutral') return props.unavailableLabel;
   return props.busyLabel;
 }
 
@@ -152,6 +157,7 @@ const computedSlots = computed(() => {
   const endMin = toMinutes(props.workDayEnd);
   if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || startMin >= endMin) return [];
 
+  const isWorkingHours = nowIsWorkingHours(startMin, endMin);
   const slots = [];
   for (let t = startMin; t < endMin; t += props.slotDurationMinutes) {
     const slotStart = t;
@@ -165,7 +171,7 @@ const computedSlots = computed(() => {
       status,
       tooltip: matchedBooking
         ? `${timeLabel} — ${matchedBooking.title || statusLabel(status)}`
-        : `${timeLabel} — ${props.freeLabel}`,
+        : `${timeLabel} — ${isWorkingHours ? props.freeLabel : props.unavailableLabel}`,
     });
   }
   return slots;
@@ -182,11 +188,17 @@ const currentActiveBooking = computed(() => {
   });
 });
 
-const currentStatus = computed(() =>
-  currentActiveBooking.value ? normalizeStatus(currentActiveBooking.value) : 'free',
-);
+const currentStatus = computed(() => {
+  if (!nowIsWorkingHours(toMinutes(props.workDayStart), toMinutes(props.workDayEnd))) {
+    return 'neutral';
+  }
+  return currentActiveBooking.value ? normalizeStatus(currentActiveBooking.value) : 'free';
+});
 
 const currentStatusText = computed(() => {
+  if (!nowIsWorkingHours(toMinutes(props.workDayStart), toMinutes(props.workDayEnd))) {
+    return props.unavailableLabel;
+  }
   const active = currentActiveBooking.value;
   if (active) return active.title || statusLabel(currentStatus.value);
   return props.freeLabel;
@@ -194,16 +206,24 @@ const currentStatusText = computed(() => {
 
 
 const trackSummary = computed(() => {
-  const counts = { free: 0, busy: 0, pending: 0, service: 0 };
+  const counts = { free: 0, busy: 0, pending: 0, service: 0, neutral: 0 };
   for (const s of computedSlots.value) counts[s.status] += 1;
 
   const parts = [];
+  if (counts.neutral > 0) parts.push(`${counts.neutral} ${props.unavailableLabel.toLowerCase()}`);
   if (counts.service > 0) parts.push(`${counts.service} ${props.maintenanceLabel.toLowerCase()}`);
   if (counts.pending > 0) parts.push(`${counts.pending} ${props.pendingLabel.toLowerCase()}`);
   if (counts.busy > 0) parts.push(`${counts.busy} ${props.busyLabel.toLowerCase()}`);
   if (counts.free > 0) parts.push(`${counts.free} ${props.freeLabel.toLowerCase()}`);
   return `${props.title}: ${parts.join(', ')}`;
 });
+
+function nowIsWorkingHours(startMin, endMin) {
+  if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || startMin >= endMin) return false;
+  const now = new Date();
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  return currentMinutes >= startMin && currentMinutes < endMin;
+}
 </script>
 
 <style scoped>
@@ -255,7 +275,8 @@ const trackSummary = computed(() => {
 }
 
 .mini-timeline__status--service,
-.mini-timeline__status--maintenance {
+.mini-timeline__status--maintenance,
+.mini-timeline__status--neutral {
   border-color: var(--color-neutral-border);
   background-color: var(--color-neutral-bg);
   color: var(--color-neutral-text);
@@ -294,7 +315,8 @@ const trackSummary = computed(() => {
 }
 
 .mini-timeline__segment--service,
-.mini-timeline__segment--maintenance {
+.mini-timeline__segment--maintenance,
+.mini-timeline__segment--neutral {
   background-color: var(--color-neutral-soft);
 }
 
